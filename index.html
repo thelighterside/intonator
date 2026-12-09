@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>English Intonation Quiz</title>
+
+  <!-- Fonts: Pretendard, Noto Sans KR, Inter -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Pretendard"', '"Noto Sans KR"', '"Inter"', 'system-ui', 'sans-serif'],
+            en: ['"Inter"', '"Pretendard"', '"Noto Sans KR"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle animated equalizer bars while audio plays */
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+    }
+    .eq-bar {
+      width: 3px;
+      border-radius: 9999px;
+      background-color: #4F46E5;
+      animation: eqBounce 0.75s ease-in-out infinite alternate;
+    }
+    .eq-bar:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .eq-bar:nth-child(2) { height: 12px; animation-delay: 0.2s; }
+    .eq-bar:nth-child(3) { height: 8px; animation-delay: 0.4s; }
+
+    @keyframes eqBounce {
+      0% { height: 4px; }
+      100% { height: 14px; }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center px-4 py-6 sm:py-10 selection:bg-indigo-100 selection:text-indigo-800">
+
+  <div class="w-full max-w-2xl space-y-5">
+
+    <!-- ==================== HEADER ==================== -->
+    <header id="quizHeader" class="space-y-3.5">
+      <div class="flex items-center justify-between gap-3">
+        <h1 class="font-en text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+          English Intonation Quiz
+        </h1>
+        <span id="progressText" class="text-xs font-semibold text-slate-500">1 / 6</span>
+      </div>
+
+      <!-- Minimal Progress Bar -->
+      <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 16.66%"></div>
+      </div>
+
+      <!-- Clickable Question Number Pills (1 to 6) -->
+      <nav id="questionPills" class="flex items-center gap-2" aria-label="문항 이동"></nav>
+    </header>
+
+    <!-- ==================== QUIZ CARD ==================== -->
+    <main id="quizCard" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-7 space-y-6 fade-in">
+      <!-- Dynamic Question Content -->
+      <div id="questionContent" class="space-y-5"></div>
+
+      <!-- Footer Navigation inside Card -->
+      <div class="pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
+        <button id="btnPrev" type="button" onclick="prevQuestion()"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200/80 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+          이전
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button id="btnNext" type="button" onclick="nextQuestion()"
+            class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+            다음
+          </button>
+          <button id="btnSubmit" type="button" onclick="submitQuiz()"
+            class="hidden px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+            제출하기
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== FINAL SUBMISSION CARD (ULTRA-MINIMAL) ==================== -->
+    <section id="resultCard" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-7 space-y-6 fade-in">
+      <!-- 1. Heading & Compact Score Line -->
+      <div class="pb-4 border-b border-slate-100 space-y-1">
+        <h2 class="text-xl font-bold text-slate-900">제출 완료</h2>
+        <p id="mcScoreLine" class="text-sm font-semibold text-indigo-600">객관식 점수: 0 / 4점</p>
+      </div>
+
+      <!-- 2. Minimalist List for Q1–Q4 -->
+      <div id="mcResultList" class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden"></div>
+
+      <!-- 3. Minimal Section for Q5–Q6 -->
+      <div class="space-y-3">
+        <div id="saResultList" class="space-y-2.5"></div>
+        <p class="text-xs sm:text-sm text-slate-500 bg-slate-50 border border-slate-200/70 rounded-xl px-4 py-3">
+          서술형 문항(5~6번)은 선생님의 채점을 기다려 주세요.
+        </p>
+      </div>
+
+      <!-- 4. Reset Button -->
+      <div class="pt-2">
+        <button type="button" onclick="resetQuiz()"
+          class="w-full py-3 px-4 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">
+          다시 풀기
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. QUIZ DATA (EXACT 6 QUESTIONS)
+       ========================================================================= */
+    const OPTION_SYMBOLS = ['①', '②', '③', '④', '⑤'];
+
+    const QUESTIONS = [
+      {
+        id: 1,
+        type: 'audio-mc',
+        prompt: '1. 다음 질문에 대한 Ethan의 대답으로 가장 적절한 것을 고르시오. [1점]',
+        dialogue: [
+          { speaker: 'Mia', text: 'Ethan, did you break my tablet yesterday?' },
+          { speaker: 'Ethan', text: '(wants to tell her that he broke her laptop yesterday, not her tablet)' }
+        ],
+        correctIndex: 3, // ④
+        options: [
+          { audio: './audio/q1_opt1.mp3', fallback: "I didn't break your tablet yesterday." },
+          { audio: './audio/q1_opt2.mp3', fallback: "I didn't break your tablet yesterday." },
+          { audio: './audio/q1_opt3.mp3', fallback: "I didn't break your tablet yesterday." },
+          { audio: './audio/q1_opt4.mp3', fallback: "I didn't break your tablet yesterday." },
+          { audio: './audio/q1_opt5.mp3', fallback: "I didn't break your tablet yesterday." }
+        ]
+      },
+      {
+        id: 2,
+        type: 'audio-mc',
+        prompt: '2. 다음 질문에 대한 Eve의 대답으로 가장 적절한 것을 고르시오. [1점]',
+        dialogue: [
+          { speaker: 'Richard', text: 'Hey Eve, where did Emma go for vacation this summer?' },
+          { speaker: 'Eve', text: '(wants to tell him that Emma wasn’t able to go on a vacation this year, since she was too busy)' }
+        ],
+        correctIndex: 1, // ②
+        options: [
+          { audio: './audio/q2_opt1.mp3', fallback: "She didn't go on a vacation this year." },
+          { audio: './audio/q2_opt2.mp3', fallback: "She didn't go on a vacation this year." },
+          { audio: './audio/q2_opt3.mp3', fallback: "She didn't go on a vacation this year." },
+          { audio: './audio/q2_opt4.mp3', fallback: "She didn't go on a vacation this year." },
+          { audio: './audio/q2_opt5.mp3', fallback: "She didn't go on a vacation this year." }
+        ]
+      },
+      {
+        id: 3,
+        type: 'text-mc',
+        prompt: '3. 다음 발화를 듣고, 해당 발화가 내포하는 가장 적절한 의미를 고르시오. [1점]',
+        audio: './audio/q3_prompt.mp3',
+        fallback: 'I never said Kris stole my food.',
+        correctIndex: 1, // ②
+        options: [
+          'It wasn’t me, but someone else, who said that Kris stole my food.',
+          'I didn’t say out loud that Kris stole my food, but I implied that he did.',
+          'It was someone else who stole my food, not Kris.',
+          'Kris didn’t steal my food, but he did something else to it.',
+          'Kris didn’t steal my food, but he did steal something else.'
+        ]
+      },
+      {
+        id: 4,
+        type: 'text-mc',
+        prompt: '4. 다음 발화를 듣고, 해당 발화가 내포하는 가장 적절한 의미를 고르시오. [1점]',
+        audio: './audio/q4_prompt.mp3',
+        fallback: "I didn't see Jonas in the shop last week.",
+        correctIndex: 4, // ⑤
+        options: [
+          'I didn’t see Jonas in the shop last week, but someone else saw him.',
+          'I didn’t see Jonas in the shop last week; it never happened.',
+          'I didn’t see Jonas in the shop last week, but I did hear him in there.',
+          'I didn’t see Jonas in the shop last week, but I did see him somewhere else.',
+          'I didn’t see Jonas in the shop last week, but I did see him this week.'
+        ]
+      },
+      {
+        id: 5,
+        type: 'short-answer',
+        prompt: '5. 다음 오디오에서 ‘Jacob’에 강세를 줌으로써 내포하는 모든 의미를 서술하시오. [2점]',
+        audio: './audio/q5_prompt.mp3',
+        fallback: 'It was Jacob that I fell in love with!'
+      },
+      {
+        id: 6,
+        type: 'short-answer',
+        prompt: '6. 다음 오디오에서 ‘my’에 강세를 줌으로써 내포하는 모든 의미를 서술하시오. [2점]',
+        audio: './audio/q6_prompt.mp3',
+        fallback: "Well, what happened technically isn't my problem!"
+      }
+    ];
+
+    /* =========================================================================
+       2. STATE
+       ========================================================================= */
+    const state = {
+      currentIndex: 0,
+      answers: {
+        1: null,
+        2: null,
+        3: null,
+        4: null,
+        5: '',
+        6: ''
+      },
+      activeAudio: null,
+      playingKey: null
+    };
+
+    /* =========================================================================
+       3. AUDIO ENGINE (Local MP3 -> Web Speech API en-US Fallback)
+       ========================================================================= */
+    function stopAudio() {
+      if (state.activeAudio) {
+        try {
+          state.activeAudio.pause();
+          state.activeAudio.currentTime = 0;
+        } catch (e) {}
+        state.activeAudio = null;
+      }
+
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (e) {}
+      }
+
+      state.playingKey = null;
+      updateAudioButtonsUI();
+    }
+
+    function togglePlayAudio(key, mp3Path, fallbackText) {
+      // Clicking the currently playing clip stops it
+      if (state.playingKey === key) {
+        stopAudio();
+        return;
+      }
+
+      stopAudio();
+      state.playingKey = key;
+      updateAudioButtonsUI();
+
+      const audio = new Audio(mp3Path);
+      state.activeAudio = audio;
+      let fallbackUsed = false;
+
+      const runFallback = () => {
+        if (fallbackUsed || state.playingKey !== key) return;
+        fallbackUsed = true;
+        state.activeAudio = null;
+
+        if ('speechSynthesis' in window) {
+          const utter = new SpeechSynthesisUtterance(fallbackText);
+          utter.lang = 'en-US';
+          const voices = window.speechSynthesis.getVoices();
+          const enVoice = voices.find(v => v.lang === 'en-US') || voices.find(v => v.lang.startsWith('en'));
+          if (enVoice) utter.voice = enVoice;
+
+          utter.onend = () => {
+            if (state.playingKey === key) stopAudio();
+          };
+          utter.onerror = () => {
+            if (state.playingKey === key) stopAudio();
+          };
+          window.speechSynthesis.speak(utter);
+        } else {
+          stopAudio();
+        }
+      };
+
+      audio.addEventListener('canplaythrough', () => {
+        if (fallbackUsed || state.playingKey !== key) return;
+        audio.play().catch(() => runFallback());
+      }, { once: true });
+
+      audio.addEventListener('ended', () => {
+        if (state.playingKey === key) stopAudio();
+      }, { once: true });
+
+      audio.addEventListener('error', () => {
+        runFallback();
+      }, { once: true });
+
+      audio.load();
+    }
+
+    function updateAudioButtonsUI() {
+      document.querySelectorAll('[data-audio-key]').forEach(btn => {
+        const key = btn.getAttribute('data-audio-key');
+        const isPlaying = state.playingKey === key;
+        const iconEl = btn.querySelector('[data-play-icon]');
+        const eqEl = btn.querySelector('[data-eq]');
+
+        if (isPlaying) {
+          btn.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600');
+          btn.classList.remove('bg-slate-100', 'text-slate-700', 'border-slate-200', 'bg-white');
+          if (iconEl) {
+            iconEl.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="2" />';
+          }
+          if (eqEl) eqEl.classList.remove('hidden');
+        } else {
+          btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600');
+          if (btn.dataset.variant === 'main') {
+            btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+          } else {
+            btn.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+          }
+          if (iconEl) {
+            iconEl.innerHTML = '<path d="M8 5v14l11-7z" />';
+          }
+          if (eqEl) eqEl.classList.add('hidden');
+        }
+      });
+    }
+
+    /* =========================================================================
+       4. RENDER HEADER, PILLS & QUESTION
+       ========================================================================= */
+    function renderHeader() {
+      const idx = state.currentIndex;
+      const total = QUESTIONS.length;
+      document.getElementById('progressText').textContent = `${idx + 1} / ${total}`;
+      document.getElementById('progressBar').style.width = `${((idx + 1) / total) * 100}%`;
+
+      const pillsContainer = document.getElementById('questionPills');
+      pillsContainer.innerHTML = '';
+
+      QUESTIONS.forEach((q, i) => {
+        const ans = state.answers[q.id];
+        const isAnswered = q.type === 'short-answer' ? (ans && ans.trim().length > 0) : ans !== null;
+        const isCurrent = i === idx;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = q.id;
+        btn.onclick = () => goToQuestion(i);
+
+        let cls = 'w-8 h-8 rounded-lg text-xs font-semibold transition-all border ';
+        if (isCurrent) {
+          cls += 'bg-indigo-600 text-white border-indigo-600 shadow-xs';
+        } else if (isAnswered) {
+          cls += 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100';
+        } else {
+          cls += 'bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700';
+        }
+        btn.className = cls;
+        pillsContainer.appendChild(btn);
+      });
+    }
+
+    function renderQuestion() {
+      stopAudio();
+      const q = QUESTIONS[state.currentIndex];
+      const container = document.getElementById('questionContent');
+      container.innerHTML = '';
+
+      // Question Prompt
+      const promptEl = document.createElement('h2');
+      promptEl.className = 'text-base sm:text-lg font-bold text-slate-900 leading-snug';
+      promptEl.textContent = q.prompt;
+      container.appendChild(promptEl);
+
+      // Dialogue / Context Box (Q1 & Q2)
+      if (q.dialogue) {
+        const box = document.createElement('div');
+        box.className = 'rounded-xl bg-slate-50 border border-slate-200/80 p-4 space-y-2 font-en text-sm sm:text-[15px] text-slate-700 leading-relaxed';
+        q.dialogue.forEach(line => {
+          const p = document.createElement('p');
+          p.innerHTML = `<span class="font-semibold text-slate-900">${line.speaker}:</span> ${escapeHTML(line.text)}`;
+          box.appendChild(p);
+        });
+        container.appendChild(box);
+      }
+
+      // Main Audio Player (Q3–Q6)
+      if (q.audio) {
+        const audioKey = `q${q.id}_main`;
+        const playerWrap = document.createElement('div');
+        playerWrap.className = 'flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-audio-key', audioKey);
+        btn.dataset.variant = 'main';
+        btn.className = 'inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 text-sm font-semibold transition-colors';
+        btn.onclick = () => togglePlayAudio(audioKey, q.audio, q.fallback);
+        btn.innerHTML = `
+          <svg data-play-icon class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <span>오디오 듣기</span>
+        `;
+
+        const eq = document.createElement('div');
+        eq.setAttribute('data-eq', '');
+        eq.className = 'hidden eq-bars ml-1';
+        eq.innerHTML = '<span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>';
+        btn.appendChild(eq);
+
+        playerWrap.appendChild(btn);
+        container.appendChild(playerWrap);
+      }
+
+      // Answer Area
+      if (q.type === 'audio-mc') {
+        const list = document.createElement('div');
+        list.className = 'space-y-2.5';
+
+        q.options.forEach((opt, idx) => {
+          const isSelected = state.answers[q.id] === idx;
+          const audioKey = `q${q.id}_opt${idx + 1}`;
+
+          const card = document.createElement('div');
+          card.className = `flex items-center justify-between gap-3 p-3 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+            isSelected
+              ? 'border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600/20'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`;
+          card.onclick = () => selectOption(q.id, idx);
+
+          // Left: Radio + Option Symbol
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-3';
+          left.innerHTML = `
+            <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+              isSelected ? 'border-indigo-600 bg-indigo-600' : 'border-slate-300 bg-white'
+            }">
+              ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+            </span>
+            <span class="text-sm sm:text-base font-semibold ${isSelected ? 'text-indigo-700' : 'text-slate-800'}">
+              ${OPTION_SYMBOLS[idx]}
+            </span>
+          `;
+
+          // Right: Independent Play Button (no text transcript)
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.setAttribute('data-audio-key', audioKey);
+          playBtn.dataset.variant = 'option';
+          playBtn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-100 hover:border-indigo-300 text-slate-700 text-xs sm:text-sm font-medium transition-colors';
+          playBtn.onclick = (e) => {
+            e.stopPropagation();
+            togglePlayAudio(audioKey, opt.audio, opt.fallback);
+          };
+          playBtn.innerHTML = `
+            <svg data-play-icon class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <span>오디오 듣기</span>
+            <span data-eq class="hidden eq-bars">
+              <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            </span>
+          `;
+
+          card.appendChild(left);
+          card.appendChild(playBtn);
+          list.appendChild(card);
+        });
+
+        container.appendChild(list);
+      } else if (q.type === 'text-mc') {
+        const list = document.createElement('div');
+        list.className = 'space-y-2.5';
+
+        q.options.forEach((optText, idx) => {
+          const isSelected = state.answers[q.id] === idx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => selectOption(q.id, idx);
+          btn.className = `w-full text-left flex items-start gap-3 p-3.5 sm:p-4 rounded-xl border transition-all ${
+            isSelected
+              ? 'border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600/20'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`;
+          btn.innerHTML = `
+            <span class="font-semibold text-sm mt-0.5 shrink-0 ${isSelected ? 'text-indigo-700' : 'text-slate-500'}">
+              ${OPTION_SYMBOLS[idx]}
+            </span>
+            <span class="font-en text-sm sm:text-[15px] text-slate-800 leading-relaxed">
+              ${escapeHTML(optText)}
+            </span>
+          `;
+          list.appendChild(btn);
+        });
+
+        container.appendChild(list);
+      } else if (q.type === 'short-answer') {
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-2';
+
+        const label = document.createElement('label');
+        label.setAttribute('for', `sa-input-${q.id}`);
+        label.className = 'block text-sm font-semibold text-slate-700';
+        label.textContent = '답 :';
+
+        const textarea = document.createElement('textarea');
+        textarea.id = `sa-input-${q.id}`;
+        textarea.rows = 4;
+        textarea.value = state.answers[q.id] || '';
+        textarea.placeholder = '답안을 입력하세요.';
+        textarea.className = 'w-full rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 p-3.5 text-sm sm:text-base text-slate-800 placeholder:text-slate-400 outline-none resize-none transition-all';
+        textarea.oninput = (e) => {
+          state.answers[q.id] = e.target.value;
+          renderHeader();
+        };
+
+        wrap.appendChild(label);
+        wrap.appendChild(textarea);
+        container.appendChild(wrap);
+      }
+
+      // Navigation Buttons State
+      document.getElementById('btnPrev').disabled = state.currentIndex === 0;
+      const isLast = state.currentIndex === QUESTIONS.length - 1;
+      document.getElementById('btnNext').classList.toggle('hidden', isLast);
+      document.getElementById('btnSubmit').classList.toggle('hidden', !isLast);
+
+      renderHeader();
+    }
+
+    /* =========================================================================
+       5. INTERACTIONS & NAVIGATION
+       ========================================================================= */
+    function selectOption(questionId, optionIndex) {
+      state.answers[questionId] = optionIndex;
+      // Re-render only visual selection without stopping currently playing audio
+      const currentlyPlaying = state.playingKey;
+      const q = QUESTIONS[state.currentIndex];
+      if (q.id === questionId) {
+        updateOptionSelectionUI(q);
+      }
+      renderHeader();
+      if (currentlyPlaying) updateAudioButtonsUI();
+    }
+
+    function updateOptionSelectionUI(q) {
+      const container = document.getElementById('questionContent');
+      if (q.type === 'audio-mc') {
+        const cards = container.querySelectorAll('.space-y-2\\.5 > div');
+        cards.forEach((card, idx) => {
+          const isSelected = state.answers[q.id] === idx;
+          card.className = `flex items-center justify-between gap-3 p-3 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+            isSelected
+              ? 'border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600/20'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`;
+          const left = card.firstElementChild;
+          left.innerHTML = `
+            <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+              isSelected ? 'border-indigo-600 bg-indigo-600' : 'border-slate-300 bg-white'
+            }">
+              ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+            </span>
+            <span class="text-sm sm:text-base font-semibold ${isSelected ? 'text-indigo-700' : 'text-slate-800'}">
+              ${OPTION_SYMBOLS[idx]}
+            </span>
+          `;
+        });
+      } else if (q.type === 'text-mc') {
+        const btns = container.querySelectorAll('.space-y-2\\.5 > button');
+        btns.forEach((btn, idx) => {
+          const isSelected = state.answers[q.id] === idx;
+          btn.className = `w-full text-left flex items-start gap-3 p-3.5 sm:p-4 rounded-xl border transition-all ${
+            isSelected
+              ? 'border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600/20'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`;
+          const sym = btn.firstElementChild;
+          sym.className = `font-semibold text-sm mt-0.5 shrink-0 ${isSelected ? 'text-indigo-700' : 'text-slate-500'}`;
+        });
+      }
+    }
+
+    function goToQuestion(index) {
+      if (index < 0 || index >= QUESTIONS.length) return;
+      state.currentIndex = index;
+      renderQuestion();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function prevQuestion() {
+      goToQuestion(state.currentIndex - 1);
+    }
+
+    function nextQuestion() {
+      goToQuestion(state.currentIndex + 1);
+    }
+
+    /* =========================================================================
+       6. FINAL SUBMISSION (ULTRA-MINIMAL)
+       ========================================================================= */
+    function submitQuiz() {
+      stopAudio();
+
+      document.getElementById('quizHeader').classList.add('hidden');
+      document.getElementById('quizCard').classList.add('hidden');
+      document.getElementById('resultCard').classList.remove('hidden');
+
+      // 1. Calculate MC score (Q1–Q4)
+      let mcScore = 0;
+      const mcQuestions = QUESTIONS.slice(0, 4);
+      const mcList = document.getElementById('mcResultList');
+      mcList.innerHTML = '';
+
+      mcQuestions.forEach(q => {
+        const userIdx = state.answers[q.id];
+        const isCorrect = userIdx === q.correctIndex;
+        if (isCorrect) mcScore++;
+
+        const userLabel = userIdx !== null ? `내 답: ${OPTION_SYMBOLS[userIdx]}` : '미응답';
+        const correctLabel = `정답: ${OPTION_SYMBOLS[q.correctIndex]}`;
+        const statusBadge = isCorrect
+          ? '<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">정답</span>'
+          : '<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700">오답</span>';
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-4 py-3 bg-white text-sm';
+        row.innerHTML = `
+          <span class="font-semibold text-slate-800 w-10">${q.id}번</span>
+          <div class="flex items-center gap-4 text-slate-600">
+            <span>${userLabel}</span>
+            <span class="text-slate-900 font-medium">${correctLabel}</span>
+          </div>
+          ${statusBadge}
+        `;
+        mcList.appendChild(row);
+      });
+
+      document.getElementById('mcScoreLine').textContent = `객관식 점수: ${mcScore} / 4점`;
+
+      // 2. Short-Answer Summary (Q5–Q6)
+      const saList = document.getElementById('saResultList');
+      saList.innerHTML = '';
+
+      QUESTIONS.slice(4).forEach(q => {
+        const text = (state.answers[q.id] || '').trim();
+        const item = document.createElement('div');
+        item.className = 'rounded-xl border border-slate-200/80 px-4 py-3 space-y-1';
+        item.innerHTML = `
+          <div class="text-xs font-semibold text-slate-500">${q.id}번 답안</div>
+          <p class="text-sm ${text ? 'text-slate-800 whitespace-pre-wrap' : 'text-slate-400'}">${text ? escapeHTML(text) : '(미작성)'}</p>
+        `;
+        saList.appendChild(item);
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetQuiz() {
+      stopAudio();
+      state.currentIndex = 0;
+      state.answers = { 1: null, 2: null, 3: null, 4: null, 5: '', 6: '' };
+
+      document.getElementById('resultCard').classList.add('hidden');
+      document.getElementById('quizHeader').classList.remove('hidden');
+      document.getElementById('quizCard').classList.remove('hidden');
+
+      renderQuestion();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function escapeHTML(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Preload speechSynthesis voices & initialize Question 1
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+    window.onload = function () {
+      renderQuestion();
+    };
+  </script>
+</body>
+</html>

@@ -1,2 +1,2 @@
-# intonator
-Helps students to practice intonation in English!
+# Intonator
+noun. a web app that helps students practice intonation in English
